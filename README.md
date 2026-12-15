@@ -116,11 +116,12 @@ prospector/
 
 ## Painel na nuvem (Vercel)
 
-`prospector-de-sites/dashboard-vercel/` é o mesmo painel publicado na Vercel: página estática, API em `api/` e dados em JSON num **Vercel Blob privado**. Tudo fica atrás de uma tela de login própria (`/login`), com usuário e senha nas variáveis `CRM_USUARIO` e `CRM_SENHA` e sessão em cookie HttpOnly assinado de 30 dias. Trocar a senha derruba todas as sessões. A senha da hospedagem nunca é gravada na nuvem.
+`prospector-de-sites/dashboard-vercel/` é o mesmo painel publicado na Vercel: página estática, API em `api/` e dados no **Supabase (projeto CENTRAL, schema `crm`)**: tabelas `crm.leads`, `crm.config` e `crm.leads_historico` (cada edição ou exclusão guarda a versão anterior). A Vercel conecta com o usuário `crm_app`, que só enxerga o schema `crm` (variável `CRM_DB_URL`, pooler na porta 6543). Tudo fica atrás de uma tela de login própria (`/login`), com usuário e senha nas variáveis `CRM_USUARIO` e `CRM_SENHA` e sessão em cookie HttpOnly assinado de 30 dias. Trocar a senha derruba todas as sessões. A senha da hospedagem nunca é gravada na nuvem.
 
 ```sh
 cd prospector-de-sites/dashboard-vercel
-vercel link && vercel blob create-store prospector-crm --access private --yes
+vercel link
+vercel env add CRM_DB_URL production --sensitive
 vercel env add CRM_USUARIO production
 vercel env add CRM_SENHA production --sensitive
 vercel deploy --prod
