@@ -1,0 +1,9 @@
+.DS_Store
+.venv/
+.playwright-mcp/
+.wrangler/
+__pycache__/
+*.db
+*.db.bak
+*.bak
+prospector-config.json

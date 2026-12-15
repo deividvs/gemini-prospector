@@ -20,11 +20,11 @@ Criar uma NOVA VERSÃO da página do cliente — não uma página nova. O client
 
 ## Estrutura da página (adaptar à profissão)
 
-1. **Hero**: nome + especialidade, promessa clara em 1 linha, CTA primário (WhatsApp) visível sem rolar, foto do profissional/clínica.
+1. **Hero**: nome + especialidade, promessa clara em 1 linha, CTA primário (o canal da tabela abaixo) visível sem rolar, foto do profissional/clínica.
 2. **Prova social**: nota do Google em destaque ("5.0 ★ · 121 avaliações no Google") — é real e verificável. Citar 2-3 trechos de avaliações reais do Google Maps se coletados.
-3. **Serviços/áreas de atuação**: cards clicáveis — cada card leva à âncora da seção detalhada ou direto ao WhatsApp com mensagem pré-preenchida (`https://wa.me/55DDDNUMERO?text=Olá! Vim pelo site e quero saber sobre [serviço]`).
+3. **Serviços/áreas de atuação**: cards clicáveis — cada card leva à âncora da seção detalhada ou direto ao canal de contato, já contextualizado com o serviço (no Brasil: `https://wa.me/55DDDNUMERO?text=Olá! Vim pelo site e quero saber sobre [serviço]`; fora: `tel:` ou o link de agendamento, com o serviço no texto do botão).
 4. **Sobre**: formação e credenciais reais (geram autoridade — nunca cortar).
-5. **Oferta estruturada** (quando fizer sentido): transformar "agende uma consulta" em opções de engajamento (ex.: sessão pontual, acompanhamento 90 dias, plano semestral) — SEM preços, apenas nomes e o que incluem, todos levando ao WhatsApp. Só criar planos que sejam agrupamento óbvio do serviço já oferecido.
+5. **Oferta estruturada** (quando fizer sentido): transformar "agende uma consulta" em opções de engajamento (ex.: sessão pontual, acompanhamento 90 dias, plano semestral) — SEM preços, apenas nomes e o que incluem, todos levando ao canal de contato. Só criar planos que sejam agrupamento óbvio do serviço já oferecido.
 6. **Localização e contato**: endereço, mapa (iframe do Google Maps), horários, telefone, redes.
 7. **Rodapé**: dados do profissional (registro de classe se existir no original).
 
@@ -35,7 +35,7 @@ O texto do site novo NUNCA é o texto do site velho colado. Reescreva tudo com t
 - **Headline do hero = benefício, não rótulo.** "Nutrição esportiva em SP" é rótulo; "Seu treino merece resultados que aparecem" é headline (com o rótulo virando kicker/subtítulo pra SEO).
 - **Estrutura PAS suave** ao longo da página: toque na dor real do público, mostre o caminho, apresente o serviço como solução — no tom do nicho, sem agressividade de lançamento.
 - **Escaneabilidade**: ninguém lê parágrafo de 8 linhas. Quebre em blocos de 2-3 linhas, bullets com verbo, subtítulos que contam a história sozinhos (quem só lê os títulos entende a página).
-- **1 CTA por dobra**, sempre orientado à ação e ao benefício ("Quero minha avaliação" > "Clique aqui"), todos pro WhatsApp com mensagem pré-preenchida contextual.
+- **1 CTA por dobra**, sempre orientado à ação e ao benefício ("Quero minha avaliação" > "Clique aqui"), todos para o canal de contato, contextualizados com a seção.
 - **Prova social costurada**, não empilhada: nota do Google perto do CTA, citação real perto da seção a que se refere.
 - **Microcopy**: legendas sob botões ("resposta em poucos minutos"), rótulos humanos em formulários e seções.
 - Proibido: clichês vazios ("qualidade e compromisso", "excelência no atendimento") sem fato que os sustente; superlativos inventados; promessas de resultado que o cliente não faz.
@@ -49,7 +49,7 @@ A página pronta deve parecer feita por um estúdio de design — teste honesto:
 - Tipografia: uma serifada elegante para títulos (Playfair Display, Fraunces, Lora) + uma sans limpa para corpo (Inter, Sora, DM Sans), pesos 400/600. Hierarquia forte: h1 ≥ 40px desktop / 30px mobile.
 - Espaçamento generoso: seções com 80-120px de respiro vertical desktop; nada encostado.
 - Paleta: 1 cor da marca + neutros quentes + 1 tom de destaque para CTA. Contraste AA no mínimo.
-- Botão de WhatsApp flutuante fixo no canto inferior direito.
+- Botão de contato flutuante fixo no canto inferior direito (WhatsApp no Brasil; telefone ou agendamento fora).
 - Micro-toques premium: bordas 12-16px, sombras suaves, transições de 0.2s em hovers. Sem carrosséis, sem animações pesadas, sem JS além do essencial.
 - Velocidade: página deve abrir instantânea — sem bibliotecas, sem fontes além de 2 famílias.
 
@@ -57,12 +57,31 @@ A página pronta deve parecer feita por um estúdio de design — teste honesto:
 
 - [ ] Zero texto placeholder / lorem ipsum
 - [ ] Todos os links e CTAs apontam para contato REAL do cliente
-- [ ] Número do WhatsApp no formato wa.me correto (55 + DDD + número)
+- [ ] Canal de contato correto para o país e testado: no Brasil, `wa.me` no formato 55 + DDD + número; fora, `tel:` em formato internacional (`tel:+15125550123`), `mailto:` ou o link de agendamento real do cliente — nunca um `wa.me` inventado
 - [ ] Responsivo verificado em 360, 375, 768, 1024, 1280 e 1440px — zero rolagem horizontal e zero quebra em TODAS
 - [ ] Título e meta description preenchidos com nome + especialidade + cidade
 - [ ] Comparação com o original: todo conteúdo importante do site antigo está presente
 - [ ] Logo e fotos ORIGINAIS do cliente presentes na página nova
 - [ ] `[slug]-editor.html` gerado e `comparar.html` atualizado
+
+## Canal de contato por país — decida antes de escrever os CTAs
+
+O CTA é o coração da conversão, e o canal certo muda por mercado. Use o país do lead (`prospeccao.pais`, ou a cidade do banco):
+
+| Mercado | CTA primário | Secundário |
+|---|---|---|
+| **Brasil** | WhatsApp (`wa.me`), mensagem pré-preenchida | Telefone |
+| **EUA / Canadá** | Botão de agendamento (Calendly, o sistema da clínica) ou **ligação** (`tel:`) | Formulário de contato curto |
+| **Reino Unido / Europa** | Ligação (`tel:`) ou agendamento | Formulário; e-mail |
+
+Fora do Brasil, **não coloque WhatsApp como CTA principal** — é pouco usado por negócios nos EUA e no norte da Europa, e um botão de WhatsApp numa clínica americana denuncia template importado, matando exatamente a credibilidade que o redesign existe para construir. Se o site atual do lead usa WhatsApp (comum em Portugal, Espanha e Itália), mantenha.
+
+Regras que valem em qualquer mercado:
+
+- **Só use canal que existe.** Pegue o número, o e-mail e o link de agendamento do site atual do lead. Nunca invente número nem link.
+- **Formato internacional em `tel:`** — `tel:+15125550123`.
+- **Idioma da página é o do lead**, não o da conversa: cliente americano recebe página em inglês, sem exceção. Vale para textos, botões, formulário e o `lang` do HTML.
+- Fora da UE, sem cookie banner; **na UE/Reino Unido**, se a página tiver formulário ou qualquer script de rastreamento, ela precisa de aviso de privacidade e base legal (GDPR) — avise o usuário em vez de publicar sem isso.
 
 ## Editor visual e comparador
 

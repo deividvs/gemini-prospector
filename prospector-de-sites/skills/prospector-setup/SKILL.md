@@ -1,9 +1,9 @@
 ---
 name: prospector-setup
-description: Configuração inicial do Prospector de Sites no Antigravity — coleta assinatura, nichos, cidade e conexão HostGator, e instala o painel local. Use quando o usuário disser "configurar prospector", "setup", "começar", "meus dados", ou na primeira vez que rodar qualquer skill do prospector sem um prospector-config.json.
+description: Configuração inicial do Prospector de Sites — coleta assinatura, nichos, cidade e a conexão de hospedagem, e instala o painel local. Use quando o usuário disser "configurar prospector", "setup", "começar", "meus dados", ou na primeira vez que rodar qualquer skill do prospector sem um prospector-config.json.
 ---
 
-# Prospector — configuração inicial (Antigravity)
+# Prospector — configuração inicial
 
 Rode UMA vez. Salva tudo em `prospector-config.json` na pasta de trabalho do projeto.
 
@@ -15,13 +15,20 @@ Procure `prospector-config.json` na pasta do projeto. Se existir, mostre um resu
 
 - **Assinatura da proposta**: nome completo, como se apresenta (ex.: "Designer de páginas de alta conversão") e WhatsApp `55DDDNUMERO`.
 - **Nichos padrão**: sugira nutricionistas, psicólogos, advogados, psiquiatras — deixe editar.
-- **Cidade/região padrão**.
+- **Cidade/região padrão** e **país** (`pais`, código ISO de 2 letras — padrão `BR`). Fora do Brasil, avise que WhatsApp, idioma da proposta e o template de contrato precisam de ajuste (ver a skill `prospeccao-maps`).
 - **Leads por busca**: padrão 10.
 - **Modo de envio da proposta**: padrão "rascunho no Gmail para revisão".
 
-## 3. Conexão HostGator
+## 3. Hospedagem
 
-Se já contratou a hospedagem: **não colete a senha pelo chat**. Oriente a preencher no `prospector-config.json` (ou na aba Configurações do painel), os campos `usuario`, `dominio`, `servidor` e `senha` do cPanel. A senha vive só no arquivo local.
+Pergunte onde as páginas vão morar e grave em `hospedagem.destino`:
+
+- **`vercel`** ou **`cloudflare`** — mais rápido, HTTPS automático, sem credencial nenhuma. Melhor padrão para a demo que vai na proposta.
+- **`hostinger`** ou **`hostgator`** — hospedagem compartilhada por FTP. Faz sentido quando o usuário já tem o plano, ou para o site definitivo no domínio próprio do cliente.
+
+Se escolher FTP, colete em `hospedagem.ftp`: `provedor`, `dominio`, `servidor` (host de FTP), `usuario` e `pastaBase` (padrão `clientes`). Onde achar isso: **Hostinger** → hPanel → Websites → Gerenciar → Arquivos → Contas de FTP; **HostGator** → cPanel → Contas FTP.
+
+**Não colete a senha pelo chat.** Oriente a preencher `hospedagem.ftp.senha` direto no `prospector-config.json` (modo `600`) ou na aba Configurações do painel. A senha vive só no arquivo local.
 
 ## 4. Salvar
 
@@ -30,25 +37,29 @@ Se já contratou a hospedagem: **não colete a senha pelo chat**. Oriente a pree
 ```json
 {
   "assinatura": { "nome": "", "apresentacao": "", "whatsapp": "" },
-  "prospeccao": { "nichos": ["nutricionistas","psicologos","advogados","psiquiatras"], "cidade": "", "leadsPorBusca": 10 },
+  "prospeccao": { "nichos": ["nutricionistas","psicologos","advogados","psiquiatras"], "cidade": "", "pais": "BR", "leadsPorBusca": 10 },
   "envio": { "modo": "rascunho" },
-  "hostgator": { "usuario": "", "dominio": "", "servidor": "", "senha": "", "pastaBase": "clientes" }
+  "maps": { "apiKey": "" },
+  "hospedagem": {
+    "destino": "",
+    "ftp": { "provedor": "", "usuario": "", "dominio": "", "servidor": "", "senha": "", "pastaBase": "clientes" }
+  }
 }
 ```
 
 ## 5. Painel local
 
-Siga a skill `dashboard-leads` para copiar `dashboard-server.py` + o iniciador e criar o banco `prospector.db` e o `dashboard.html`. Explique: duplo clique no `iniciar-dashboard.bat` (Windows) / `.command` (Mac) abre o painel em http://localhost:8765 (precisa de Python no PATH).
+O `instalar.py` já deixa o painel pronto na pasta de trabalho. Se faltar, siga a skill `dashboard-leads` para copiar `dashboard-server.py` + o iniciador e criar `prospector.db` e `dashboard.html`. Como abrir: `sh iniciar-dashboard.sh` em qualquer terminal, ou duplo clique no `iniciar-dashboard.command` (Mac) / `.bat` (Windows) — http://localhost:8765. Só precisa de Python no PATH.
 
-## 6. Pré-requisitos do Antigravity (avise o usuário)
+## 6. Pré-requisitos (avise o usuário)
 
-Esta versão usa três conectores. O CRM e o navegador vêm no `mcp_config.json` do próprio plugin; o Google Maps é um plugin bundled do Google.
+O Prospector não depende de IDE nenhuma — roda em qualquer agente de terminal (Claude Code, Codex, Gemini CLI, Cursor) e boa parte funciona sem agente algum. O `instalar.py` registra os MCP em cada CLI que achar na máquina.
 
-1. **Plugin Google Maps Platform** — instale em Customizations → Build with Google (precisa de uma API key do Maps Platform). É a fonte oficial da busca de negócios (Places) usada pela skill `prospeccao-maps`. Sem ele, a prospecção cai para o modo navegador (raspar o Google Maps pelo Playwright).
-2. **MCP de navegador (Playwright)** — abre os sites dos leads para avaliar a qualidade e achar o e-mail. Já declarado no `mcp_config.json` do plugin (ou adicione em Permissions → MCP Tools).
-3. **MCP do Prospector CRM** (`prospector-mcp.py`) — administra os leads (listar, salvar, status, follow-ups, financeiro). Já declarado no `mcp_config.json` do plugin.
-4. (Opcional) **MCP/plugin do Gmail** do Google — para criar o rascunho da proposta. Sem ele, a skill `proposta-gmail` usa um link de compose do Gmail.
+1. **MCP do Prospector CRM** (`prospector-mcp.py`) — o coração: busca de negócios, leads, status, follow-ups, financeiro e painel. Registrado pelo instalador; confira se as ferramentas `buscar_negocios` e `listar_leads` aparecem. Se não aparecerem, reinicie o CLI do agente.
+2. **Chave da Places API** (recomendada) — deixa a busca oficial e rápida. Pegue em console.cloud.google.com (Places API New, tem cota grátis mensal) e ponha em `maps.apiKey` no `prospector-config.json`, ou exporte `PROSPECTOR_MAPS_KEY`. Sem chave, a prospecção cai sozinha para o modo navegador — funciona, só é mais lento e sujeito a captcha.
+3. **MCP de navegador (Playwright)** — abre o site dos leads para avaliar a qualidade e achar o e-mail. Registrado pelo instalador (`npx -y @playwright/mcp@latest`); precisa de Node no PATH. Se o agente já tiver um navegador próprio (Claude in Chrome, Chrome DevTools MCP), pode usar esse no lugar.
+4. (Opcional) **Gmail** — para criar o rascunho da proposta, se o agente tiver conector/MCP de Gmail. Sem ele, a skill `proposta-gmail` monta um link de compose do Gmail, que funciona em qualquer navegador.
 
 ## 7. Encerrar
 
-Confirme o que foi salvo e explique o ciclo: **prospectar** (skill prospeccao-maps) → **redesenhar** (redesign-premium) → **publicar** (deploy-hostgator) → **proposta** (proposta-gmail), com o `dashboard.html` como painel de tudo.
+Confirme o que foi salvo e explique o ciclo: **prospectar** (skill prospeccao-maps) → **redesenhar** (redesign-premium) → **publicar** (deploy-hospedagem, deploy-vercel ou deploy-cloudflare, conforme `hospedagem.destino`) → **proposta** (proposta-gmail) → **contrato** (contrato-servico), com o `dashboard.html` como painel de tudo.

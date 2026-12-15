@@ -10,12 +10,23 @@ Execução:    python prospector-mcp.py            (usa a pasta atual)
              python prospector-mcp.py --pasta "C:\\Users\\voce\\Desktop\\Clientes"
 Teste local: python prospector-mcp.py --teste
 """
-import argparse, json, os, sqlite3, sys, datetime
+import argparse, json, os, re, sqlite3, sys, datetime, unicodedata
+import urllib.request, urllib.error
 
 parser = argparse.ArgumentParser()
 parser.add_argument('--pasta', default=os.environ.get('PROSPECTOR_DIR', '.'),
                     help='Pasta do projeto (onde ficam prospector.db e dashboard.html)')
 parser.add_argument('--teste', action='store_true', help='Roda o autoteste e sai')
+parser.add_argument('--buscar', metavar='"NICHO em CIDADE"',
+                    help='Modo terminal: busca negocios no Google Places, aplica os filtros 1 e 2 e sai')
+parser.add_argument('--cidade', help='Cidade (se nao vier junto no --buscar)')
+parser.add_argument('--pais', help='Codigo ISO de 2 letras: BR, US, PT, ES... (padrao: prospeccao.pais do config, ou BR)')
+parser.add_argument('--nota-minima', type=float, default=4.7)
+parser.add_argument('--avaliacoes-minimas', type=int, default=40)
+parser.add_argument('--limite', type=int, default=20)
+parser.add_argument('--salvar', action='store_true',
+                    help='Com --buscar: grava os candidatos no CRM com status novo')
+parser.add_argument('--json', action='store_true', help='Com --buscar: imprime JSON cru')
 ARGS, _ = parser.parse_known_args()
 PASTA = os.path.abspath(ARGS.pasta)
 DB = os.path.join(PASTA, 'prospector.db')
@@ -128,6 +139,161 @@ def f_dashboard():
     open(os.path.join(PASTA, 'dashboard.html'), 'w', encoding='utf-8').write(novo)
     return {'ok': True, 'leads': len(f_listar())}
 
+# ---------- Busca de negócios (Google Places API New) — sem depender de IDE ----------
+
+PLACES_URL = 'https://places.googleapis.com/v1/places:searchText'
+PLACES_FIELDS = ('places.id,places.displayName,places.rating,places.userRatingCount,'
+                 'places.websiteUri,places.nationalPhoneNumber,places.internationalPhoneNumber,'
+                 'places.formattedAddress,nextPageToken')
+
+# "site" que na verdade é rede social ou diretório de terceiros → reprova no Filtro 2
+NAO_E_SITE = ('instagram.com', 'facebook.com', 'fb.com', 'fb.me', 'linktr.ee', 'linktree',
+              'wa.me', 'api.whatsapp.com', 'linkedin.com', 'tiktok.com', 'youtube.com',
+              'twitter.com', 'x.com', 'doctoralia.', 'boaconsulta.', 'acheiprofissional',
+              'localtreino', 'ifood.', 'guiamais', 'telelistas', 'apontador', 'yelp.',
+              'business.site', 'negocio.site')
+
+
+# País da busca: regionCode + languageCode + a preposição que liga nicho e cidade.
+# Qualquer código ISO de 2 letras funciona; os listados só ganham idioma e preposição certos.
+PAISES = {
+    'BR': ('BR', 'pt-BR', 'em'),
+    'PT': ('PT', 'pt-PT', 'em'),
+    'US': ('US', 'en-US', 'in'),
+    'CA': ('CA', 'en-CA', 'in'),
+    'GB': ('GB', 'en-GB', 'in'),
+    'AU': ('AU', 'en-AU', 'in'),
+    'IE': ('IE', 'en-IE', 'in'),
+    'ES': ('ES', 'es-ES', 'en'),
+    'MX': ('MX', 'es-MX', 'en'),
+    'AR': ('AR', 'es-AR', 'en'),
+    'FR': ('FR', 'fr-FR', 'a'),
+    'IT': ('IT', 'it-IT', 'a'),
+    'DE': ('DE', 'de-DE', 'in'),
+}
+
+
+def resolve_pais(pais=None):
+    """Ordem: argumento -> prospeccao.pais do config -> env -> BR."""
+    codigo = (pais or '').strip().upper()
+    if not codigo:
+        cfg = os.path.join(PASTA, 'prospector-config.json')
+        if os.path.exists(cfg):
+            try:
+                with open(cfg, encoding='utf-8') as fh:
+                    codigo = ((json.load(fh).get('prospeccao') or {})
+                              .get('pais') or '').strip().upper()
+            except (ValueError, OSError):
+                codigo = ''
+    if not codigo:
+        codigo = os.environ.get('PROSPECTOR_PAIS', '').strip().upper() or 'BR'
+    # país fora da tabela ainda funciona: manda o regionCode e deixa o Google decidir o idioma
+    return PAISES.get(codigo, (codigo, 'en', 'in'))
+
+
+def maps_key():
+    """Chave da Places API: env PROSPECTOR_MAPS_KEY ou maps.apiKey do prospector-config.json."""
+    k = os.environ.get('PROSPECTOR_MAPS_KEY', '').strip()
+    if k:
+        return k
+    cfg = os.path.join(PASTA, 'prospector-config.json')
+    if os.path.exists(cfg):
+        try:
+            with open(cfg, encoding='utf-8') as fh:
+                return (json.load(fh).get('maps') or {}).get('apiKey', '').strip()
+        except (ValueError, OSError):
+            return ''
+    return ''
+
+
+def _slug(nome):
+    txt = unicodedata.normalize('NFKD', nome or '').encode('ascii', 'ignore').decode()
+    return re.sub(r'-+', '-', re.sub(r'[^a-z0-9]+', '-', txt.lower())).strip('-') or 'lead'
+
+
+def _places_post(chave, corpo):
+    req = urllib.request.Request(
+        PLACES_URL, data=json.dumps(corpo).encode('utf-8'),
+        headers={'Content-Type': 'application/json',
+                 'X-Goog-Api-Key': chave,
+                 'X-Goog-FieldMask': PLACES_FIELDS})
+    with urllib.request.urlopen(req, timeout=30) as r:
+        return json.loads(r.read().decode('utf-8'))
+
+
+def f_buscar(nicho, cidade, min_nota=4.7, min_avaliacoes=40, max_resultados=20,
+             paginas=2, pais=None):
+    """Filtros 1 e 2 da prospecção (potencial financeiro + tem site próprio).
+
+    O Filtro 3 (site ruim) e a caça ao e-mail continuam sendo trabalho do navegador —
+    esta função só entrega a lista de candidatos que vale a pena abrir.
+    """
+    chave = maps_key()
+    if not chave:
+        return {'erro': 'sem_chave_maps',
+                'fallback': 'navegador',
+                'instrucao': ('Nenhuma chave da Places API configurada (env PROSPECTOR_MAPS_KEY '
+                              'ou maps.apiKey no prospector-config.json). Caia para o modo navegador: '
+                              'abra https://www.google.com/maps pelo MCP de navegador, busque '
+                              '"%s %s %s" e leia nota, nº de avaliações e site de cada perfil.'
+                              % (nicho, resolve_pais(pais)[2], cidade))}
+
+    regiao, idioma, prep = resolve_pais(pais)
+    consulta = '%s %s %s' % (nicho, prep, cidade)
+    brutos, token = [], None
+    for _ in range(max(1, paginas)):
+        corpo = {'textQuery': consulta, 'languageCode': idioma,
+                 'regionCode': regiao, 'pageSize': 20}
+        if token:
+            corpo['pageToken'] = token
+        try:
+            resp = _places_post(chave, corpo)
+        except urllib.error.HTTPError as e:
+            detalhe = e.read().decode('utf-8', 'ignore')[:400]
+            return {'erro': 'places_http_%s' % e.code, 'detalhe': detalhe, 'fallback': 'navegador'}
+        except Exception as e:  # rede fora, DNS, timeout
+            return {'erro': 'places_indisponivel', 'detalhe': str(e), 'fallback': 'navegador'}
+        brutos.extend(resp.get('places') or [])
+        token = resp.get('nextPageToken')
+        if not token:
+            break
+
+    ja_no_crm = {l['slug'] for l in f_listar()}
+    qualificados, descartados = [], []
+    for p in brutos:
+        nome = (p.get('displayName') or {}).get('text') or ''
+        nota = p.get('rating') or 0
+        aval = p.get('userRatingCount') or 0
+        site = (p.get('websiteUri') or '').strip()
+        item = {'slug': _slug(nome), 'nome': nome, 'nicho': nicho, 'cidade': cidade,
+                'nota': nota, 'avaliacoes': aval, 'siteAntigo': site,
+                'telefone': p.get('nationalPhoneNumber') or '',
+                'endereco': p.get('formattedAddress') or ''}
+
+        if item['slug'] in ja_no_crm:
+            item['motivo'] = 'já está no CRM'
+            descartados.append(item)
+        elif nota < min_nota or aval < min_avaliacoes:
+            item['motivo'] = ('Filtro 1: nota %s / %s avaliações (mínimo %s / %s)'
+                              % (nota, aval, min_nota, min_avaliacoes))
+            descartados.append(item)
+        elif not site:
+            item['motivo'] = 'Filtro 2: sem site próprio'
+            descartados.append(item)
+        elif any(d in site.lower() for d in NAO_E_SITE):
+            item['motivo'] = 'Filtro 2: "site" é rede social/diretório de terceiros (%s)' % site
+            descartados.append(item)
+        else:
+            qualificados.append(item)
+
+    qualificados.sort(key=lambda x: (-(x['nota'] or 0), -(x['avaliacoes'] or 0)))
+    return {'consulta': consulta, 'pais': regiao, 'avaliados': len(brutos),
+            'candidatos': qualificados[:max_resultados],
+            'descartados': descartados,
+            'proximo_passo': ('Abra o site de cada candidato pelo MCP de navegador para aplicar o '
+                              'Filtro 3 (site ruim) e achar e-mail/WhatsApp. Só então salve com salvar_lead.')}
+
+
 # ---------- Autoteste ----------
 if ARGS.teste:
     import tempfile
@@ -144,9 +310,56 @@ if ARGS.teste:
     print('AUTOTESTE OK')
     sys.exit(0)
 
+
+# ---------- Modo terminal (--buscar) ----------
+if ARGS.buscar:
+    alvo = ARGS.buscar
+    cidade = ARGS.cidade or ''
+    if not cidade:
+        partes = re.split(r'\s+(?:em|in|en|a)\s+', alvo, maxsplit=1, flags=re.I)
+        alvo, cidade = partes[0], (partes[1] if len(partes) > 1 else '')
+    if not cidade:
+        print('Informe a cidade: --buscar "nutricionistas em Sao Paulo" ou --cidade "Sao Paulo"')
+        sys.exit(2)
+
+    res = f_buscar(alvo, cidade, ARGS.nota_minima, ARGS.avaliacoes_minimas, ARGS.limite,
+                   pais=ARGS.pais)
+    if ARGS.json:
+        print(json.dumps(res, ensure_ascii=False, indent=2))
+        sys.exit(1 if res.get('erro') else 0)
+    if res.get('erro'):
+        print('Busca por API indisponivel (%s).' % res['erro'])
+        print(res.get('instrucao') or res.get('detalhe', ''))
+        sys.exit(1)
+
+    print('\n%s  [%s]  —  %d avaliados, %d candidatos\n'
+          % (res['consulta'], res['pais'], res['avaliados'], len(res['candidatos'])))
+    print('%-32s %5s %6s  %s' % ('NEGOCIO', 'NOTA', 'AVAL.', 'SITE'))
+    print('-' * 100)
+    for c in res['candidatos']:
+        print('%-32.32s %5s %6s  %s' % (c['nome'], c['nota'], c['avaliacoes'], c['siteAntigo']))
+    if ARGS.salvar:
+        for c in res['candidatos']:
+            f_salvar({k: v for k, v in c.items() if k in CAMPOS})
+        print('\n%d candidatos gravados em %s' % (len(res['candidatos']), DB))
+    else:
+        print('\n(%d descartados nos filtros 1 e 2. Use --salvar para gravar os candidatos no CRM.)'
+              % len(res['descartados']))
+    print('\nProximo passo: %s' % res['proximo_passo'])
+    sys.exit(0)
+
 # ---------- Servidor MCP ----------
 from mcp.server.fastmcp import FastMCP
 mcp = FastMCP('prospector-crm')
+
+@mcp.tool()
+def buscar_negocios(nicho: str, cidade: str, nota_minima: float = 4.7,
+                    avaliacoes_minimas: int = 40, max_resultados: int = 20,
+                    pais: str = '') -> str:
+    """Busca negocios no Google Maps (Places API) e aplica os filtros 1 (nota/avaliacoes) e 2 (tem site proprio). Use como PRIMEIRO passo da prospeccao. Informe pais como codigo ISO de 2 letras (BR, US, PT...) para buscar fora do padrao do config. Se retornar erro sem_chave_maps ou places_indisponivel, caia para o modo navegador conforme o campo instrucao."""
+    return json.dumps(f_buscar(nicho, cidade, nota_minima, avaliacoes_minimas, max_resultados,
+                               pais=pais or None), ensure_ascii=False)
+
 
 @mcp.tool()
 def listar_leads(status: str = '') -> str:

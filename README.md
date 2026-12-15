@@ -1,82 +1,115 @@
-# Prospector de Sites — Plugin para Google Antigravity
+# Prospector de Sites
 
-Prospecção semiautomática de clientes com site fraco, redesign premium, publicação na HostGator e proposta por e-mail — empacotado como **Plugin do Antigravity** (Agy 2.0 / IDE / CLI compartilham a mesma config).
+Prospecção semiautomática de clientes com site fraco → redesign premium → publicação → proposta por e-mail → contrato, com CRM e painel local.
 
-É a mesma lógica da versão Claude, no formato nativo do Antigravity: um **plugin** (`plugin.json` + `mcp_config.json` + `skills/`). A busca de negócios usa o plugin oficial **Google Maps Platform** (Places); o navegador entra só pra avaliar o site do lead.
+**Roda em qualquer terminal.** Não depende de IDE: o núcleo é um servidor MCP em Python puro + skills em Markdown. Um instalador conecta isso a qualquer CLI de agente que estiver na máquina — Claude Code, Codex, Gemini CLI, Cursor — e a busca de leads roda até sem agente nenhum, direto no shell.
 
-## Estrutura do plugin
-
-```
-prospector-de-sites/          ← esta é a pasta do plugin
-├── plugin.json               marcador do plugin
-├── mcp_config.json           define os MCP (CRM + navegador Playwright)
-├── prospector-mcp.py         servidor MCP do CRM (SQLite)
-├── skills/                   as 7 skills (SKILL.md)
-│   ├── prospector-setup/
-│   ├── prospeccao-maps/
-│   ├── redesign-premium/
-│   ├── proposta-gmail/
-│   ├── deploy-hostgator/
-│   ├── dashboard-leads/
-│   └── contrato-servico/
-└── dashboard/                painel local (Python/SQLite)
-```
+Autor original do plugin: **Helio Arreche**. Esta versão é a adaptação agnóstica de agente.
 
 ## Instalação
 
-### 1. Instalar o plugin
+```sh
+git clone https://github.com/ArrecheNeto/gemini-prospector.git prospector
+cd prospector
+./instalar.sh                    # ou: python3 instalar.py
+```
 
-Copie a pasta `prospector-de-sites/` inteira para um dos locais que o Antigravity varre:
+Opções úteis:
 
-- **Global (todos os projetos):** `~/.gemini/config/plugins/prospector-de-sites/`
-  (no Windows: `C:\Users\SEU_USUARIO\.gemini\config\plugins\prospector-de-sites\`)
-- **Só no projeto atual:** `.agents/plugins/prospector-de-sites/` na raiz do workspace aberto.
+```sh
+./instalar.sh --dry-run                  # mostra tudo que faria, sem tocar em nada
+./instalar.sh --pasta ~/Clientes         # escolhe a pasta de trabalho
+./instalar.sh --agentes claude,codex     # limita a esses agentes
+./instalar.sh --desinstalar              # remove o núcleo e os links de skill
+```
 
-> Se a pasta `~/.gemini/config/plugins/` não existir ainda, crie ela. (Foi o erro "cannot find the path specified" que apareceu ao baixar um plugin bundled — o Antigravity espera essa pasta existir.)
+No Windows (PowerShell ou cmd): `python instalar.py`.
 
-As **skills** carregam sozinhas — não precisa copiar nada pra `~/.gemini/skills` na mão.
+O instalador:
 
-### 2. Ajustar o `mcp_config.json` do plugin
+1. copia o núcleo para `~/.prospector/prospector-de-sites/`;
+2. monta um venv com `mcp>=1.9,<2` (o servidor usa `mcp.server.fastmcp`, que sumiu no 2.0);
+3. prepara a pasta de trabalho — `prospector.db`, `dashboard.html`, `prospector-config.json` (modo `600`), iniciador do painel;
+4. instala as skills: link simbólico em `~/.claude/skills/` para o Claude Code, e um **`AGENTS.md`** na pasta de trabalho — a convenção que praticamente todo agente de terminal lê;
+5. registra os MCP (`prospector-crm` e `playwright`) no formato de cada CLI detectado, com backup `.bak` de qualquer config que já existia.
 
-Abra `prospector-de-sites/mcp_config.json` e corrija os dois caminhos do `prospector-crm`:
+Depois, preencha `prospector-config.json` (assinatura, cidade, `maps.apiKey`, hospedagem) e reinicie o CLI do agente.
 
-- o caminho do `prospector-mcp.py` (dentro da pasta do plugin);
-- o `--pasta` = a pasta do seu projeto (onde ficam `prospector.db`, os leads e os sites).
+## Onde cada agente é atendido
 
-O Antigravity lê esse `mcp_config.json` do plugin automaticamente. Se preferir, dá pra adicionar/gerenciar os MCP pela interface: **Settings → Permissions → MCP Tools → Add** (nome + servidor).
-
-### 3. Instalar o plugin Google Maps Platform (a fonte da prospecção)
-
-Em **Settings → Customizations → Build with Google**, baixe o plugin **Google Maps Platform**. Ele dá as ferramentas de Places (buscar negócios, ler nota, nº de avaliações, site, telefone) que a skill `prospeccao-maps` usa. Precisa de uma **API key do Google Maps Platform** (tem cota grátis mensal).
-
-> Sem o plugin do Maps, a prospecção ainda funciona no modo navegador (raspando o Google Maps pelo Playwright) — só é menos confiável.
-
-### 4. Configurar o Prospector
-
-Abra a pasta do projeto e diga no chat: **"configurar o prospector"**. A skill `prospector-setup` coleta seus dados, a conexão HostGator e instala o painel local.
-
-## Como usar (linguagem natural)
-
-1. **"prospecta nutricionistas em São Paulo"** → busca no Google Maps Platform, qualifica (nota alta + site ruim + e-mail) e monta o dashboard.
-2. **"redesenha os 5 melhores"** → redesign premium + editor + comparador antes/depois.
-3. **"publica na HostGator"** → sobe as páginas e a capa, verifica HTTPS.
-4. **"manda a proposta"** → rascunho anti-spam no Gmail.
-5. Depois: contrato, e o `dashboard.html` administra tudo (kanban + financeiro).
-
-## Diferenças pra versão Claude
-
-| | Claude Cowork | Antigravity |
+| Agente | MCP | Skills |
 |---|---|---|
-| Empacotamento | plugin (.claude-plugin) | plugin (`plugin.json` + `mcp_config.json` + `skills/`) |
-| Onde instala | marketplace | `~/.gemini/config/plugins/` (ou `.agents/plugins/`) |
-| Comandos | `/prospectar`… | linguagem natural aciona a skill |
-| Busca no Maps | Claude in Chrome | **plugin Google Maps Platform** (Places) + navegador |
-| Navegador | Claude in Chrome | MCP Playwright / plugin Chrome DevTools |
-| CRM | MCP stdio | mesmo MCP, no `mcp_config.json` do plugin |
-| E-mail | conector Gmail | plugin/MCP Gmail do Google, ou link de compose |
+| Claude Code | `claude mcp add --scope user` | `~/.claude/skills/` (link simbólico) |
+| Codex CLI | `~/.codex/config.toml` → `[mcp_servers.*]` | `AGENTS.md` |
+| Gemini CLI | `~/.gemini/settings.json` → `mcpServers` | `AGENTS.md` + `GEMINI.md` |
+| Cursor | `~/.cursor/mcp.json` | `AGENTS.md` |
+| Qualquer outro | `.mcp.json` na pasta de trabalho | `AGENTS.md` |
+| Nenhum | — | modo terminal, abaixo |
 
-Mesma lógica, mesmos entregáveis. O CRM (`prospector-mcp.py`), o painel e as templates são reaproveitados sem mudança.
+## Modo terminal (sem agente)
 
----
+A busca e a qualificação rodam sozinhas — só biblioteca padrão do Python, funciona até no Python 3.9 do sistema:
 
-Feito por **Helio Arreche**.
+```sh
+python3 ~/.prospector/prospector-de-sites/prospector-mcp.py \
+    --pasta ~/Desktop/Clientes \
+    --buscar "nutricionistas em São Paulo" --salvar
+```
+
+Flags: `--nota-minima`, `--avaliacoes-minimas`, `--limite`, `--json`, `--cidade`, `--teste`.
+
+O painel também é independente: `sh ~/Desktop/Clientes/iniciar-dashboard.sh` → `http://localhost:8765`.
+
+O que **não** roda sem agente: redesign das páginas, copy da proposta e geração de contrato — essas etapas dependem do modelo.
+
+## Busca no Maps: API com fallback
+
+`buscar_negocios` chama a **Places API (New)** do Google e já aplica os filtros de qualificação (nota ≥ 4.7, ≥ 40 avaliações, site próprio que não seja rede social ou diretório), descartando também quem já está no CRM.
+
+- **Com chave** (`maps.apiKey` no config ou `PROSPECTOR_MAPS_KEY` no ambiente): rápido, oficial, sem captcha. A Places API tem cota grátis mensal.
+- **Sem chave**: a ferramenta devolve `erro: sem_chave_maps` com a instrução de fallback, e a skill manda o agente raspar o Google Maps pelo MCP de navegador. Funciona, só é mais lento.
+
+## Prospecção fora do Brasil
+
+`buscar_negocios(nicho, cidade, pais="US")` — ou `--pais US` no terminal. Sem informar, vale `prospeccao.pais` do config (padrão `BR`); idioma, região e a preposição da consulta se ajustam sozinhos.
+
+O contrato tem duas versões: `contrato-template.html` (Brasil — CPF/CNPJ, foro de comarca) e `contract-template-en.html` (EUA/Reino Unido/Europa — propriedade intelectual, contratante independente, limitação de responsabilidade, e cláusula de GDPR opcional). A skill escolhe pelo país do lead. WhatsApp e o formato `55+DDD` só valem no Brasil — fora dele, e-mail é o canal.
+
+## Ferramentas do MCP `prospector-crm`
+
+`buscar_negocios`, `listar_leads`, `obter_lead`, `salvar_lead`, `atualizar_status`, `registrar_fechamento`, `followups_pendentes`, `registrar_followup`, `resumo_financeiro`, `regenerar_dashboard`.
+
+Autoteste: `python3 prospector-mcp.py --teste`.
+
+## As skills
+
+| Skill | Acione dizendo |
+|---|---|
+| `prospector-setup` | "configurar prospector", "meus dados" |
+| `prospeccao-maps` | "prospecta nutricionistas em São Paulo" |
+| `redesign-premium` | "redesenha os 5 melhores" |
+| `proposta-gmail` | "manda a proposta" |
+| `deploy-hospedagem` / `deploy-vercel` / `deploy-cloudflare` | "publica" (Hostinger/HostGator por FTP, ou Vercel/Cloudflare) |
+| `dashboard-leads` | "abre o painel" |
+| `contrato-servico` | "gera o contrato" (português para o Brasil, inglês para EUA/Europa) |
+
+## Estrutura
+
+```
+prospector/
+├── instalar.py / instalar.sh     instalador agnóstico de agente
+└── prospector-de-sites/
+    ├── prospector-mcp.py         CRM + busca no Places (MCP stdio e CLI)
+    ├── skills/                   9 skills em Markdown
+    ├── dashboard/                painel local (Python stdlib + HTML)
+    ├── plugin.json               \ só para quem ainda usa o Antigravity
+    └── mcp_config.json           /
+```
+
+`plugin.json` e `mcp_config.json` ficaram no lugar por compatibilidade com o Antigravity — quem não usa a IDE pode ignorar os dois.
+
+## Segurança
+
+- Senha de cPanel/hospedagem vive só no `prospector-config.json` local (modo `600`). Nunca pelo chat.
+- A chave da Places API mora no mesmo arquivo (ou no ambiente) — não comite nenhum dos dois.
+- Envio de proposta é 1 a 1, a partir da conta Gmail do próprio usuário. Nada de disparo em massa.

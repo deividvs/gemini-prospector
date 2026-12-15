@@ -1,4 +1,4 @@
-# Prospector de Sites — publicação automática na HostGator
+# Prospector de Sites — publicação automática por FTP (Hostinger, HostGator ou qualquer host com public_html)
 # Manual: duplo clique no publicar-agora.bat (mostra janela)
 # Automático: instalado pelo instalar-publicador.bat, roda a cada minuto escondido (-Auto)
 param([switch]$Auto)
@@ -10,10 +10,13 @@ function Log($msg,$cor="Gray"){
   if($Auto){ Add-Content "publicador-log.txt" ("[" + (Get-Date -Format "dd/MM HH:mm:ss") + "] " + $msg) }
   else { Write-Host $msg -ForegroundColor $cor }
 }
-if (-not (Test-Path "fila-publicacao.txt")) { if(-not $Auto){ Log "Nada na fila - peca /publicar ao Claude primeiro." "Yellow" }; Fim 0 }
+if (-not (Test-Path "fila-publicacao.txt")) { if(-not $Auto){ Log "Nada na fila - peca a publicacao ao agente primeiro." "Yellow" }; Fim 0 }
 try { $cfg = Get-Content "prospector-config.json" -Raw -Encoding UTF8 | ConvertFrom-Json } catch { Log "ERRO: prospector-config.json nao encontrado/invalido." "Red"; Fim 1 }
-$u = $cfg.hostgator.usuario; $p = $cfg.hostgator.senha; $srv = $cfg.hostgator.servidor
-if (-not $u -or -not $p -or -not $srv) { Log "ERRO: preencha a conexao HostGator (dashboard > Configuracoes) incluindo a senha." "Red"; Fim 1 }
+# Le hospedagem.ftp; se faltar, cai no bloco antigo hostgator.
+$ftp = $null
+if ($cfg.hospedagem -and $cfg.hospedagem.ftp) { $ftp = $cfg.hospedagem.ftp } elseif ($cfg.hostgator) { $ftp = $cfg.hostgator }
+$u = $ftp.usuario; $p = $ftp.senha; $srv = $ftp.servidor
+if (-not $u -or -not $p -or -not $srv) { Log "ERRO: preencha a conexao de hospedagem (dashboard > Configuracoes) incluindo a senha." "Red"; Fim 1 }
 $fila = Get-Content "fila-publicacao.txt" -Encoding UTF8 | Where-Object { $_ -match "\|" }
 $ok = 0; $falha = 0
 foreach ($linha in $fila) {
@@ -27,6 +30,6 @@ foreach ($linha in $fila) {
 Log ("Concluido: " + $ok + " enviados, " + $falha + " falhas.") "Cyan"
 if ($falha -eq 0 -and $ok -gt 0) {
   Rename-Item "fila-publicacao.txt" ("fila-publicada-" + (Get-Date -Format "yyyyMMdd-HHmm") + ".txt") -Force
-  Log "Fila concluida. Avise o Claude ('publiquei') para verificar as URLs." "Cyan"
+  Log "Fila concluida. Avise o agente ('publiquei') para verificar as URLs." "Cyan"
 }
 Fim 0

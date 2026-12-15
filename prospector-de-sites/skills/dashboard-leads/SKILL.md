@@ -1,6 +1,6 @@
 ---
 name: dashboard-leads
-description: Esta skill deve ser usada para criar e ATUALIZAR o dashboard de leads — o painel de controle local (SQLite + página web) onde o usuário administra prospecções, sites, publicações e propostas. Acione sempre que qualquer comando do plugin mudar dados de leads (a skill prospeccao-maps, a skill redesign-premium, a skill deploy-hostgator, a skill proposta-gmail), ou quando o usuário disser "dashboard", "painel", "meus leads", "controle de clientes", "banco de dados de leads".
+description: Esta skill deve ser usada para criar e ATUALIZAR o dashboard de leads — o painel de controle local (SQLite + página web) onde o usuário administra prospecções, sites, publicações e propostas. Acione sempre que qualquer comando do plugin mudar dados de leads (a skill prospeccao-maps, a skill redesign-premium, a skill deploy-hospedagem, a skill proposta-gmail), ou quando o usuário disser "dashboard", "painel", "meus leads", "controle de clientes", "banco de dados de leads".
 ---
 
 # Dashboard de leads (SQLite + página local)
@@ -8,15 +8,15 @@ description: Esta skill deve ser usada para criar e ATUALIZAR o dashboard de lea
 Arquitetura na RAIZ da pasta conectada:
 
 - **`prospector.db`** — banco SQLite, a FONTE DA VERDADE dos leads.
-- **`dashboard-server.py` + `iniciar-dashboard.bat` (Windows) / `iniciar-dashboard.command` (Mac)`** — mini-servidor local (Python padrão, sem dependências). O usuário dá duplo clique no .bat → abre `http://localhost:8765` com o painel completo: editar, excluir e arrastar cards salvam direto no banco.
+- **`dashboard-server.py` + um iniciador** — mini-servidor local (só biblioteca padrão do Python). Três formas de abrir, use a que couber: `sh iniciar-dashboard.sh` em qualquer terminal, duplo clique no `iniciar-dashboard.command` (Mac) ou no `iniciar-dashboard.bat` (Windows). Sobe `http://localhost:8765` com o painel completo: editar, excluir e arrastar cards salvam direto no banco.
 - **`dashboard.html`** — a página do painel (gerada do template). Servida pelo servidor (modo banco) ou aberta por duplo clique (modo arquivo: só leitura + edições presas ao navegador). O badge no topo indica o modo.
 
 ## Setup (uma vez, no a configuração inicial (skill prospector-setup) ou no primeiro uso)
 
-1. Copie `references/dashboard-server.py` e `references/iniciar-dashboard.bat` desta skill para a raiz da pasta conectada.
+1. Copie `references/dashboard-server.py` e os iniciadores (`iniciar-dashboard.sh`, `.command`, `.bat`) desta skill para a raiz da pasta de trabalho. Dê bit de execução nos scripts: `chmod +x iniciar-dashboard.sh iniciar-dashboard.command`.
 2. Crie o `prospector.db` com o schema abaixo (via python3/sqlite3 no bash).
 3. Gere o `dashboard.html` a partir de `references/dashboard-template.html` substituindo `__DADOS__` pelo snapshot JSON.
-4. Diga ao usuário: "duplo clique em `iniciar-dashboard.bat` abre o painel com o banco conectado" (requer Python instalado no Windows — se não tiver, o dashboard.html funciona no modo arquivo).
+4. Diga ao usuário como abrir, no formato do sistema dele: `sh iniciar-dashboard.sh` (qualquer terminal), duplo clique no `.command` (Mac) ou no `.bat` (Windows). Requer Python no PATH — sem ele, o `dashboard.html` ainda abre como arquivo, só sem salvar no banco.
 
 ## Schema do banco
 
@@ -44,7 +44,7 @@ c.commit()
 EOF
 ```
    - `a skill prospeccao-maps` → insere leads (`novo`) e descartados (`descartado`, motivo em `obs`). NUNCA sobrescreva um lead cujo status já avançou.
-   - `a skill redesign-premium` → `status='redesenhado'` · `a skill deploy-hostgator` → `status='publicado'`, `urlNova` · `a skill proposta-gmail` → `status='proposta'`, `dataProposta`.
+   - `a skill redesign-premium` → `status='redesenhado'` · `a skill deploy-hospedagem` → `status='publicado'`, `urlNova` · `a skill proposta-gmail` → `status='proposta'`, `dataProposta`.
    - Usuário conta que respondeu/fechou → `status='respondeu'|'fechado'`, `valor` (+ `manutencao` se houver mensalidade).
    - `a skill contrato-servico` → `contratoStatus='enviado'` + `contratoEm`. Cliente assinou → `contratoStatus='assinado'`. Pagamento recebido → `pago=1`.
 2. **Regenerar o snapshot**: leia todos os leads do banco e regrave `dashboard.html` do template com o JSON embutido atualizado (`{"atualizado": "...", "leads": [...]}`) — é o fallback para quem abre sem servidor.

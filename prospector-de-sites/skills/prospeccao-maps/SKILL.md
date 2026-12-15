@@ -7,19 +7,21 @@ description: Esta skill deve ser usada ao prospectar clientes no Google Maps —
 
 Encontrar o cliente ouro: negócio que JÁ fatura bem (nota alta, muitas avaliações) mas perde clientes por causa de um site fraco. Não se cria demanda — conserta-se onde o dinheiro está escapando.
 
-## Fluxo — busca via Google Maps Platform, avaliação via navegador
+## Fluxo — busca pelo CRM, avaliação via navegador
 
-A busca dos negócios usa o **plugin Google Maps Platform** (Places), que já vem no Antigravity (Customizations → Build with Google) e é a fonte oficial — mais confiável que raspar a tela. O navegador (MCP Playwright ou plugin Chrome DevTools) entra só na etapa de avaliar o site e caçar o e-mail.
+A busca dos negócios é a ferramenta **`buscar_negocios`** do MCP `prospector-crm`: ela chama a Places API do Google, aplica os Filtros 1 e 2 sozinha e devolve os candidatos já ranqueados. Não depende de IDE nem de plugin — funciona em qualquer agente de terminal. O navegador entra só na etapa de avaliar o site e caçar o e-mail.
 
-1. **Buscar os negócios (Google Maps Platform / Places):** faça a busca de texto por `[nicho] em [cidade]`. Para cada resultado, o Places já devolve `name`, `rating`, `user_ratings_total`, `website`, `formatted_phone_number` e endereço — sem abrir navegador.
-   - **Filtro 1 — potencial financeiro**: `rating` ≥ 4.7 E `user_ratings_total` ≥ 40. Reprovou → próximo.
-   - **Filtro 2 — TEM site próprio**: precisa de `website` preenchido e que NÃO seja Instagram/Facebook/linktree/diretório de terceiros. Sem site ou só rede social → descartar (registrar o motivo) e seguir.
-   > Se o plugin Google Maps Platform não estiver instalado/configurado (precisa de uma API key do Maps Platform), caia para o modo navegador: abra `https://www.google.com/maps`, busque `[nicho] em [cidade]` e leia nota/avaliações/site de cada perfil pelo MCP de navegador (Playwright).
-2. **Avaliar o site + achar o e-mail (navegador):** para cada candidato que passou nos filtros 1 e 2, abra o `website` pelo MCP de navegador e:
+1. **Buscar os negócios:** chame `buscar_negocios(nicho, cidade)`. Para buscar fora do país padrão, passe `pais` com o código ISO de 2 letras (`US`, `PT`, `ES`...) — sem isso vale `prospeccao.pais` do config (padrão `BR`). A ferramenta ajusta idioma, região e a preposição da consulta sozinha. Os filtros abaixo já vêm aplicados no retorno, e cada descartado vem com o motivo registrado:
+   - **Filtro 1 — potencial financeiro**: nota ≥ 4.7 E ≥ 40 avaliações. Reprovou → próximo.
+   - **Filtro 2 — TEM site próprio**: precisa de site preenchido e que NÃO seja Instagram/Facebook/linktree/diretório de terceiros. Sem site ou só rede social → descartado com o motivo.
+   - Leads que já estão no CRM são descartados automaticamente — não reavalie.
+   > **Fallback do navegador.** Se `buscar_negocios` devolver `erro: sem_chave_maps` (nenhuma chave da Places API configurada) ou `places_indisponivel`, siga o campo `instrucao` do retorno: abra `https://www.google.com/maps` pelo MCP de navegador, busque `[nicho] em [cidade]` e leia nota, nº de avaliações e site de cada perfil na tela, aplicando os mesmos Filtros 1 e 2 à mão. Avise o usuário que a chave (`maps.apiKey` no `prospector-config.json`, ou a variável `PROSPECTOR_MAPS_KEY`) deixa a busca mais rápida e confiável.
+   > **Sem agente nenhum**, a mesma busca roda no terminal: `python3 prospector-mcp.py --pasta "<pasta>" --buscar "nutricionistas em São Paulo" --salvar`.
+2. **Avaliar o site + achar o e-mail (navegador):** para cada candidato devolvido por `buscar_negocios`, abra o site pelo MCP de navegador e:
    - **Filtro 3 — site ruim**: avalie pelos critérios abaixo. Site bom → descartar. Site ativo porém ruim → candidato.
    - Procure o e-mail público (obrigatório — ver abaixo) e o WhatsApp.
 3. Parar ao atingir a meta de leads qualificados (config, padrão 10) ou após avaliar 25 estabelecimentos.
-4. Pular estabelecimentos que já estão em `leads.md` (avaliados em buscas anteriores).
+4. Pular estabelecimentos que já estão no CRM (o `buscar_negocios` já faz isso; no fallback do navegador, confira com `listar_leads`).
 
 ## Critérios de site ruim (guardar o motivo específico)
 
@@ -42,20 +44,32 @@ Nome, nota, nº de avaliações, telefone, WhatsApp, e-mail, URL do site, motivo
 
 **E-MAIL É OBRIGATÓRIO.** A proposta vai por e-mail — lead sem e-mail público não fecha o ciclo. Procure nesta ordem: site (rodapé e página de contato), links `mailto:`, home do site da clínica onde atende, busca no Google por "[nome] + email/contato". Se NÃO encontrar e-mail: **descarte o lead, registre na lista de descartados (com o contato que existir, ex. WhatsApp/Instagram) e continue buscando o próximo** até bater a meta. Atenção: "site" que aponta para diretório de terceiros (localtreino, acheioprofissional etc.) não conta como site próprio — descarta pelo Filtro 2.
 
-## Saída — Google Sheets + leads.md local
+## Saída — CRM + leads.md local
 
-Destino principal: PLANILHA DO GOOGLE (via conector do Google Drive: `create_file` com CSV em `textContent` e `contentMimeType: text/csv` — converte automaticamente para Sheets). Título `Leads Prospector — [nicho] [cidade]`; incluir qualificados e descartados, ranqueados por potencial (nota alta + site pior). Entregar o link ao usuário.
+Destino obrigatório: **o CRM** — grave cada lead qualificado com `salvar_lead` (MCP `prospector-crm`) e rode `regenerar_dashboard` no fim. O banco é a fonte da verdade; nunca deixe lead só no chat.
 
-Cópia de trabalho local `leads.md` (mesmas colunas) para controle de status, já que o conector do Drive não edita células:
+Se o agente tiver conector de Google Drive/Sheets, ofereça também uma planilha (`create_file` com CSV em `textContent` e `contentMimeType: text/csv` — vira Sheets sozinho), título `Leads Prospector — [nicho] [cidade]`, com qualificados e descartados ranqueados. É um extra: sem conector, siga em frente sem tratar como erro.
+
+Cópia de trabalho local `leads.md` (mesmas colunas), útil para revisão rápida a olho:
 
 ```markdown
 | # | Nome | Nota | Aval. | E-mail | Telefone | Site atual | Motivo | Status | URL nova |
 ```
 
-Status possíveis: `novo`, `redesenhado`, `publicado`, `proposta enviada`. Quando um status mudar (redesenhar → publicar → proposta), regenerar a planilha do Google com os dados acumulados e atualizar o `dashboard.html` (skill `dashboard-leads`). Nunca sobrescrever leads antigos — apenas acrescentar e atualizar.
+Status possíveis: `novo`, `redesenhado`, `publicado`, `proposta`, `respondeu`, `fechado`, `descartado`. Quando um status mudar, use `atualizar_status` e regenere o painel com `regenerar_dashboard` (skill `dashboard-leads`). Nunca sobrescrever leads antigos — apenas acrescentar e atualizar.
+
+## Prospecção fora do Brasil
+
+A busca funciona em qualquer país (`pais: "US"`, `"PT"`, `"ES"`...), mas três coisas do fluxo são brasileiras e precisam de ajuste consciente — avise o usuário antes de prospectar fora:
+
+- **WhatsApp**: a regra do "9º dígito = celular" e o prefixo `55` só valem no Brasil. Nos EUA, Canadá e boa parte da Europa o WhatsApp é pouco usado em negócios — capture o telefone como veio do Maps, não invente formato internacional, e trate o **e-mail como canal único**.
+- **Idioma**: a proposta (`proposta-gmail`) e a página redesenhada (`redesign-premium`) devem sair no idioma do lead, não em português. Diga isso explicitamente ao gerar.
+- **Contrato**: o template de `contrato-servico` é um instrumento brasileiro (CPF/CNPJ, foro de comarca, português). **Não serve para cliente estrangeiro** — nesse caso, avise o usuário e não gere o documento sem que ele providencie um modelo do país dele.
+
+Os filtros numéricos também merecem revisão: 40 avaliações é pouco em mercados grandes dos EUA, onde negócios estabelecidos passam de 500. Suba `avaliacoes_minimas` para calibrar.
 
 ## Boas práticas
 
 - Trabalhar por região dá vantagem: menos concorrência na oferta e conhecimento local.
 - Enquanto o navegador trabalha, não interromper o fluxo com perguntas — só reportar a tabela final.
-- Se o Google Maps pedir login/captcha, pausar e avisar o usuário.
+- No fallback do navegador, se o Google Maps pedir login/captcha, pausar e avisar o usuário — é o sinal de que vale configurar a chave da Places API.

@@ -59,12 +59,12 @@
 </div>
 <div class="wrap">
   <div class="cta">
-    <p>Se gostou do que viu, me chama — te explico como funciona a publicação definitiva no seu domínio e tiro qualquer dúvida.</p>
-    <a class="btn" href="https://wa.me/__WHATSAPP__?text=Oi%2C%20__AUTOR_URL__!%20Vi%20a%20nova%20vers%C3%A3o%20do%20meu%20site%20e%20quero%20conversar." target="_blank" rel="noopener">Conversar no WhatsApp</a>
-    <div class="micro">Sem compromisso — a demonstração fica no ar para você avaliar com calma.</div>
+    <p>__TEXTO_CTA__</p>
+    <a class="btn" href="__LINK_CTA__" target="_blank" rel="noopener">__ROTULO_CTA__</a>
+    <div class="micro">__MICRO_CTA__</div>
   </div>
 </div>
-<footer>Esta página é uma apresentação privada criada por __AUTOR__ para __NOME_CLIENTE__. Nenhum dado é coletado aqui.</footer>
+<footer>__RODAPE__</footer>
 <script>
 function ver(q){
   var a=document.getElementById('fAntes'),d=document.getElementById('fDepois');
@@ -79,9 +79,28 @@ function ver(q){
 PLACEHOLDERS (substituir todos antes de publicar):
 __NOME_CLIENTE__   nome do profissional/negócio (ex.: Gianluca Fernandes)
 __AUTOR__          nome do usuário (config assinatura.nome)
-__AUTOR_URL__      nome do usuário URL-encoded para o texto do wa.me
 __APRESENTACAO__   apresentação curta (config assinatura.apresentacao)
-__WHATSAPP__       WhatsApp do USUÁRIO no formato 55DDDNUMERO (config assinatura.whatsapp)
+
+BLOCO DE CTA — escrever no IDIOMA DO LEAD e no canal que ele usa (ver a skill proposta-gmail):
+__TEXTO_CTA__      frase-convite acima do botão
+__ROTULO_CTA__     texto do botão
+__LINK_CTA__       destino do botão
+__MICRO_CTA__      linha pequena de tranquilização abaixo do botão
+__RODAPE__         aviso de rodapé (apresentação privada, nenhum dado coletado)
+
+  Brasil (padrão):
+    __TEXTO_CTA__  Se gostou do que viu, me chama — te explico como funciona a publicação definitiva no seu domínio e tiro qualquer dúvida.
+    __ROTULO_CTA__ Conversar no WhatsApp
+    __LINK_CTA__   https://wa.me/[assinatura.whatsapp]?text=Oi%2C%20[nome do usuário URL-encoded]!%20Vi%20a%20nova%20vers%C3%A3o%20do%20meu%20site%20e%20quero%20conversar.
+    __MICRO_CTA__  Sem compromisso — a demonstração fica no ar para você avaliar com calma.
+    __RODAPE__     Esta página é uma apresentação privada criada por [autor] para [cliente]. Nenhum dado é coletado aqui.
+
+  EUA / Reino Unido / Europa (WhatsApp raramente é canal de negócio — use e-mail):
+    __TEXTO_CTA__  If you like what you see, just reply — I will walk you through publishing this on your own domain.
+    __ROTULO_CTA__ Reply by email
+    __LINK_CTA__   mailto:[e-mail do usuário]?subject=[nome do negócio]%20—%20new%20website
+    __MICRO_CTA__  No obligation — this preview stays online for you to review at your own pace.
+    __RODAPE__     This is a private preview created by [autor] for [cliente]. No data is collected on this page.
 __URL_NOVA__       URL pública https da página nova (https://dominio/clientes/[slug]/)
 __URL_ANTIGA__     URL do site atual do cliente (com http/https)
 Publicar como proposta.html na MESMA pasta do site novo: [pastaBase]/[slug]/proposta.html
