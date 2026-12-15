@@ -113,3 +113,18 @@ prospector/
 - Senha de cPanel/hospedagem vive só no `prospector-config.json` local (modo `600`). Nunca pelo chat.
 - A chave da Places API mora no mesmo arquivo (ou no ambiente) — não comite nenhum dos dois.
 - Envio de proposta é 1 a 1, a partir da conta Gmail do próprio usuário. Nada de disparo em massa.
+
+## Painel na nuvem (Vercel)
+
+`prospector-de-sites/dashboard-vercel/` é o mesmo painel publicado na Vercel: página estática, API em `api/` e dados em JSON num **Vercel Blob privado**. Tudo fica atrás de senha (`CRM_SENHA`, variável de ambiente do projeto). A senha da hospedagem nunca é gravada na nuvem.
+
+```sh
+cd prospector-de-sites/dashboard-vercel
+vercel link && vercel blob create-store prospector-crm --access private --yes
+vercel env add CRM_SENHA production --sensitive
+vercel deploy --prod
+```
+
+Automação (MCP, n8n): defina `CRM_TOKEN` e mande `Authorization: Bearer <token>`; `POST /api/leads` cria ou substitui um lead pelo `slug`.
+
+O banco da nuvem é separado do `prospector.db` local: as skills continuam gravando no local.
