@@ -5,6 +5,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Prospector — Painel</title>
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
 <style>
 :root{
  --paper:#F0EEE5;--surface:#FAF9F5;--white:#FFFFFF;--ink:#1F1E1D;--muted:#87837B;--line:#E3DFD5;
@@ -24,7 +25,8 @@ nav button{display:flex;align-items:center;justify-content:space-between;gap:8px
 nav button:hover{background:#33312E;color:#fff}
 nav button.on{background:var(--accent);color:#fff}
 nav button .qt{font-size:11px;background:#00000030;padding:1px 8px;border-radius:10px}
-.side-foot{margin-top:auto;font-size:11px;color:#8B867C;padding:12px 10px;line-height:1.5}
+.sair{margin-top:auto;display:block;color:#CFC9BE;font-size:12.5px;font-weight:600;text-decoration:none;padding:9px 12px;border-radius:9px;border:1px solid #3A3835;text-align:center}.sair:hover{background:#33312E;color:#fff}
+.side-foot{margin-top:6px;font-size:11px;color:#8B867C;padding:12px 10px;line-height:1.5}
 main{margin-left:232px;flex:1;min-width:0;padding:22px 28px 0;height:100vh;display:flex;flex-direction:column;overflow:hidden}
 #view{flex:1;min-height:0;overflow-y:auto;display:flex;flex-direction:column;padding-bottom:14px}
 #view>.stats,#view>.painel,#view>.dica-drag,#view>.sites-grid{flex:0 0 auto}
@@ -154,7 +156,7 @@ select.mini{border:1px solid var(--line);border-radius:8px;padding:5px 8px;font-
 <aside>
   <div class="logo"><div class="burst">✳</div><div><b>Prospector</b><span>painel de clientes</span></div></div>
   <nav id="nav"></nav>
-  <div class="side-foot">Alimentado pelo plugin <b>prospector-de-sites</b>. Cliente respondeu ou fechou? Conta pro Claude que ele atualiza aqui.</div>
+  <a class="sair" href="/api/logout" title="Encerrar a sessão neste navegador">Sair</a><div class="side-foot">Alimentado pelo plugin <b>prospector-de-sites</b>. Cliente respondeu ou fechou? Conta pro Claude que ele atualiza aqui.</div>
 </aside>
 <main>
   <div class="topbar"><h1 id="titulo">Visão geral</h1><span class="upd" id="upd"></span><span class="modo file" id="modo" title="Conectando ao banco...">modo arquivo</span><button id="limpar-ov" style="display:none;border:1px solid var(--line);background:var(--white);color:var(--muted);font-size:11px;font-weight:700;padding:4px 10px;border-radius:12px;cursor:pointer;font-family:var(--sans)" onclick="if(confirm('Descartar as edições feitas neste navegador e voltar aos dados do plugin?')){localStorage.removeItem('prospector_ov');location.reload()}">limpar edições locais</button><input class="busca" id="busca" placeholder="Buscar cliente, nicho, cidade..."></div>
@@ -183,7 +185,7 @@ var MODE='file';
 function aplicaOv(arr){return arr.filter(function(l){return !(OV[l.slug]&&OV[l.slug]._del)}).map(function(l){return Object.assign({},l,OV[l.slug]||{})})}
 var leads=aplicaOv(D.leads||[]);
 if(Object.keys(OV).length)document.getElementById('limpar-ov')&&(document.getElementById('limpar-ov').style.display='inline-block');
-fetch('/api/leads',{cache:'no-store'}).then(function(r){if(!r.ok)throw 0;return r.json()}).then(function(j){MODE='db';leads=j;fetch('/api/config',{cache:'no-store'}).then(function(r){return r.json()}).then(function(c){CFG=(c&&c.contratante!==undefined)?c.contratante:c;HG=(c&&c.hostgator)||{};if(view==='config')render()});var m=document.getElementById('modo');m.textContent='banco conectado';m.className='modo db';m.title='Alterações salvas no prospector.db';var lb=document.getElementById('limpar-ov');if(lb)lb.style.display='none';render()}).catch(function(){});
+fetch('/api/leads',{cache:'no-store'}).then(function(r){if(r.status===401){location.href='/login';throw 0}if(!r.ok)throw 0;return r.json()}).then(function(j){MODE='db';leads=j;fetch('/api/config',{cache:'no-store'}).then(function(r){return r.json()}).then(function(c){CFG=(c&&c.contratante!==undefined)?c.contratante:c;HG=(c&&c.hostgator)||{};if(view==='config')render()});var m=document.getElementById('modo');m.textContent='banco conectado';m.className='modo db';m.title='Alterações salvas no prospector.db';var lb=document.getElementById('limpar-ov');if(lb)lb.style.display='none';render()}).catch(function(){});
 var CORES={novo:'var(--novo)',redesenhado:'var(--rede)',publicado:'var(--pub)',proposta:'var(--prop)',respondeu:'var(--resp)',fechado:'var(--fech)',descartado:'var(--cinza)'};
 var NOMES={novo:'Novo',redesenhado:'Redesenhado',publicado:'Publicado',proposta:'Proposta enviada',respondeu:'Respondeu',fechado:'Fechado',descartado:'Descartado'};
 var ORDEM=['novo','redesenhado','publicado','proposta','respondeu','fechado'];

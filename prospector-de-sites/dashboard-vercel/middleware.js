@@ -1,22 +1,17 @@
-// Senha na frente de tudo (página e API). Usuário: qualquer; senha: env CRM_SENHA.
-// Automação (MCP, n8n): header "Authorization: Bearer <CRM_TOKEN>".
+// Tudo exige login, menos a tela de login. Automação: "Authorization: Bearer <CRM_TOKEN>".
 import { next } from '@vercel/functions';
+import { COOKIE, sessaoValida, lerCookie, iguais } from './lib/sessao.js';
 export const config = { matcher: '/(.*)' };
-const iguais = (a, b) => {
-  if (typeof a !== 'string' || typeof b !== 'string' || a.length !== b.length) return false;
-  let d = 0; for (let i = 0; i < a.length; i++) d |= a.charCodeAt(i) ^ b.charCodeAt(i); return d === 0;
-};
-export default function middleware(request) {
-  const senha = process.env.CRM_SENHA, token = process.env.CRM_TOKEN;
-  if (!senha) return new Response('CRM_SENHA não configurada', { status: 503 });
+const LIVRES = new Set(['/login', '/login.html', '/api/login', '/robots.txt', '/favicon.svg']);
+export default async function middleware(request) {
+  if (!process.env.CRM_SENHA) return new Response('CRM_SENHA não configurada', { status: 503 });
+  const url = new URL(request.url);
+  if (LIVRES.has(url.pathname)) return next();
   const auth = request.headers.get('authorization') || '';
-  let ok = false;
-  if (auth.startsWith('Basic ')) {
-    try { const dec = atob(auth.slice(6)); ok = iguais(dec.slice(dec.indexOf(':') + 1), senha); } catch {}
-  } else if (auth.startsWith('Bearer ') && token) {
-    ok = iguais(auth.slice(7), token);
-  }
-  if (!ok) return new Response('Acesso restrito', { status: 401,
-    headers: { 'WWW-Authenticate': 'Basic realm="Prospector CRM", charset="UTF-8"' } });
-  return next();
+  const token = process.env.CRM_TOKEN;
+  if (auth.startsWith('Bearer ') && token && iguais(auth.slice(7), token)) return next();
+  if (await sessaoValida(lerCookie(request, COOKIE))) return next();
+  if (url.pathname.startsWith('/api/')) return Response.json({ erro: 'login necessário' }, { status: 401 });
+  const destino = url.pathname === '/' ? '' : '?volta=' + encodeURIComponent(url.pathname + url.search);
+  return Response.redirect(new URL('/login' + destino, url), 302);
 }
